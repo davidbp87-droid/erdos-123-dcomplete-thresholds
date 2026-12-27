@@ -47,37 +47,72 @@ untouched territory.
 
 ## Method and certificate
 
-For each triple, CP-SAT (OR-Tools) decides representability of every
-n = 1..LIM (LIM = 2000, and 4000 for (3,7,11)): binary variables for
-monomials <= n, sum = n, and x_u + x_v <= 1 for every comparable pair
-u | v. Explicit representations are stored for all n in [L, aL)
-(L = LIM/a). Scaling finishes the proof: any n >= L writes as
-n = a^t * m with m in [L, aL), and multiplying a representation of m
-by a^t gives distinct monomials a^(i+t) b^j c^k, still an antichain,
-summing to n. Hence every n >= L is representable; combined with the
-scan below LIM and theta < L, theta is exactly the largest
-non-representable positive integer.
+For each triple, CP-SAT (OR-Tools) originally decided
+representability of every n = 1..LIM (LIM = 2000, and 4000 for
+(3,7,11)): binary variables for monomials <= n, sum = n, and
+x_u + x_v <= 1 for every comparable pair u | v. Explicit
+representations were stored for all n in [L, aL) (L = LIM/a).
 
-Trust boundary: representability above theta is certified by explicit
-representations (checked without a solver); non-representability of
-the listed bad values is re-proved by independent brute-force search
-in verify.py, so no solver trust remains for the final claim. CP-SAT
-was used only to find representations and to scan.
+**Correction (2026-12-27, Erdős Problem a Day review 3u1hwx).** The
+scaling step originally used to finish the proof was wrong: writing
+n = a^t * m with m in [L, aL) requires a^t | n, which need not hold.
+It is replaced by the reviewer's induction, made effective as
+follows. Explicit antichain representations for every theta < n <= N0
+are stored in `base_reps.json` (found by MILP for theta < n < L and by
+the recursion below above L; checked literally, without a solver, by
+`verify.py`), where (K, N0) per triple is: (2,5,7): (2, 2000);
+(2,5,11): (1, 2000); (3,5,7): (4, 1998); (3,5,11): (3, 3007);
+(2,7,11): (3, 2000); (3,7,11): (3, 11716). For n > N0, strong
+induction: if a | n, multiply a representation of n/a (which exceeds
+theta, as N0 > a*theta) by a — distinct monomials, still an
+antichain. If a does not divide n (a is prime, so gcd(n,a) = 1),
+choose a monomial u = b^j c^k with k <= K, u = n (mod a) and
+n/(a+1) < u <= n - a(theta+1), and add u to a times a representation
+of m = (n-u)/a (theta < m < n, so representable by the induction
+hypothesis or the base table). The result is an antichain: a*t does
+not divide u since a does not divide u; and if u | a*t for a summand
+t of the representation of m, then, u being coprime to a, the
+quotient a*t/u is divisible by a, so a*t >= a*u > n-u (using
+u > n/(a+1)), contradicting a*t <= a*m = n-u. Existence of u is a
+finite gap check: log u must lie in an interval of log-length
+log((a+1)(1 - a(theta+1)/n)), while the achievable values
+j log b + k log c (k <= K, j fixed mod ord_a(b) by the congruence)
+have maximal circular gap G modulo ord_a(b)*log b with
+exp(G) < (a+1)(1 - a(theta+1)/N0), and log(N0/(a+1)) exceeds the
+largest missing early point of the progressions; `verify.py`
+recomputes G and both inequalities for all six triples (with a 1%
+margin) and spot-checks the induction step constructively for
+N0 < n < N0+400. Hence every n > theta is representable; combined
+with the non-representability of the listed bad values (re-proved by
+brute force in `verify.py`), theta is exactly the largest
+non-representable positive integer. The reviewer (2026-12-27) checked
+that this induction gives all six thresholds; the effective base
+table and gap check above are ours.
+
+Trust boundary: representability above theta is certified by the
+explicit base representations plus the induction/gap argument above
+(checked without a solver); non-representability of the listed bad
+values is re-proved by independent brute-force search in verify.py,
+so no solver trust remains for the final claim. CP-SAT/MILP were used
+only to find representations and to scan.
 
 ## Verification
 
-verify.py (standard library only) checks: every stored interval
-representation (sum, distinct monomials, antichain); that the
-interval is exactly [L, aL); that theta = max(bad) < L; that every
+verify.py (standard library only) checks: every base representation
+for theta < n <= N0 and every stored interval representation (sum,
+distinct monomials, antichain); that theta = max(bad) < L; that every
 listed bad n is non-representable by an independent DFS over
-antichain subsets; spot representability just above theta by the same
-DFS; and negative controls (comparable summands rejected, 31
-non-representable and 32 representable for (2,5,7)). It prints PASS.
+antichain subsets; the finite gap check giving the induction step for
+n > N0, plus a constructive spot-check of that step for
+N0 < n < N0+400; and negative controls (comparable summands rejected,
+31 non-representable and 32 representable for (2,5,7), and the old
+scaling claim failing at n = 2001). It prints PASS.
 
 ## Files
 
 - solve.py, solve.log — CP-SAT scan (needs `pip install ortools`)
 - verify.py — standard-library verifier (prints PASS)
 - results.json — theta, bad list, L, and interval representations
+- base_reps.json — explicit representations for theta < n <= N0 (induction base, added 2026-12-27)
 - SUBMISSION.md — signed submission statement
 - SHA256SUMS — checksums
